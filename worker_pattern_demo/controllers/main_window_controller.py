@@ -80,8 +80,6 @@ class MainWindowController(QObject):
             self.window.set_status("Worker is already running")
             return
 
-        self.worker = worker
-
         worker.progress.connect(self.on_progress_updated)
         worker.result.connect(self.on_result_received)
         worker.error.connect(self.on_error_occurred)
@@ -90,10 +88,14 @@ class MainWindowController(QObject):
 
         try:
             worker.start()
-            self.window.set_status("Worker started")
         except RuntimeError as ex:
+            worker.deleteLater()
             self.window.set_status(str(ex), Status.ERROR)
             logger.error("Could not start worker", exc_info=ex)
+            return
+
+        self.worker = worker
+        self.window.set_status("Worker started")
 
     @Slot()
     def remove_worker(self) -> None:
