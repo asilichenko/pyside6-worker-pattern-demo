@@ -23,6 +23,7 @@
 import logging
 
 from PySide6.QtCore import Slot, QObject
+from PySide6.QtGui import QCloseEvent
 
 from worker_pattern_demo.ui import MainWindow, Status
 from worker_pattern_demo.workers import BaseWorker, CustomWorker
@@ -31,15 +32,14 @@ logger = logging.getLogger(__name__)
 
 
 class MainWindowController(QObject):
-    TIMEOUT: int = 3000
-
     def __init__(self, window: MainWindow) -> None:
         super().__init__(window)
 
         self.window: MainWindow = window
         self.worker: BaseWorker | None = None
+        self._close_pending = False
 
-        self.window.close_event.connect(self.on_window_closed)
+        self.window.close_event.connect(self.on_close_requested)
 
         self.window.start_button.clicked.connect(self.on_start_clicked)
         self.window.start_err_button.clicked.connect(self.on_start_err_clicked)
@@ -48,13 +48,21 @@ class MainWindowController(QObject):
     def show_window(self) -> None:
         self.window.show()
 
-    @Slot()
-    def on_window_closed(self) -> None:
-        self.window.hide()
-        if self.worker is not None:
-            self.worker.requestInterruption()
-            if not self.worker.wait(self.TIMEOUT):
-                logger.warning("Worker did not stop in time")
+    @Slot(object)
+    def on_close_requested(self, event: QCloseEvent) -> None:
+        if self.worker is None:
+            return
+
+        event.ignore()
+        if self._close_pending:
+            return
+
+        self._close_pending = True
+        self.worker.requestInterruption()
+        self.window.start_button.setEnabled(False)
+        self.window.start_err_button.setEnabled(False)
+        self.window.stop_button.setEnabled(False)
+        self.window.set_status("Waiting for the device to finish…")
 
     @Slot()
     def on_start_clicked(self) -> None:
@@ -91,6 +99,12 @@ class MainWindowController(QObject):
     def remove_worker(self) -> None:
         self.worker = None
         logger.info("worker removed")
+        if self._close_pending:
+            self._close_pending = False
+            self.window.start_button.setEnabled(True)
+            self.window.start_err_button.setEnabled(True)
+            self.window.stop_button.setEnabled(True)
+            self.window.close()
 
     @Slot()
     def stop_worker(self) -> None:
@@ -105,9 +119,11 @@ class MainWindowController(QObject):
 
     @Slot(str)
     def on_result_received(self, text: str) -> None:
-        self.window.set_status(text, Status.COMPLETED if text == "Completed" else Status.DEFAULT)
+        if not self._close_pending:
+            self.window.set_status(text, Status.COMPLETED if text == "Completed" else Status.DEFAULT)
 
     @Slot(str)
     def on_error_occurred(self, text: str) -> None:
         logger.error(text)
-        self.window.set_status("Error", Status.ERROR)
+        if not self._close_pending:
+            self.window.set_status("Error", Status.ERROR)

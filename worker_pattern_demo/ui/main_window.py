@@ -44,7 +44,7 @@ def set_status(widget: QWidget, status: Status) -> None:
 
 
 class MainWindow(QMainWindow):
-    close_event = Signal()
+    close_event = Signal(object)
 
     def __init__(self) -> None:
         super().__init__()
@@ -92,5 +92,5 @@ class MainWindow(QMainWindow):
         set_status(self.label, status)
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        self.close_event.emit()
         super().closeEvent(event)
+        self.close_event.emit(event)
