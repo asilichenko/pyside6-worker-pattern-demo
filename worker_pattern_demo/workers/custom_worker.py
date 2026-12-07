@@ -38,9 +38,9 @@ class CustomWorker(BaseWorker):
         for i in range(100):
             if self.isInterruptionRequested():
                 logger.debug("interrupted")
-                self.result.emit("Stopping worker...")
+                self.stopping.emit()
                 time.sleep(1)
-                self.result.emit("Cancelled")
+                self.cancelled.emit()
                 return
 
             if self.error_mode and i == 50:
@@ -49,4 +49,4 @@ class CustomWorker(BaseWorker):
             self.progress.emit(i + 1)
             time.sleep(0.05)
 
-        self.result.emit("Completed")
+        self.completed.emit()

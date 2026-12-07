@@ -30,7 +30,9 @@ logger = logging.getLogger(__name__)
 
 class BaseWorker(QThread):
   progress = Signal(int)
-  result = Signal(str)
+  stopping = Signal()
+  cancelled = Signal()
+  completed = Signal()
   error = Signal(str)
 
   def run(self) -> None:

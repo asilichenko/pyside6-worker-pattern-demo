@@ -81,7 +81,9 @@ class MainWindowController(QObject):
             return
 
         worker.progress.connect(self.on_progress_updated)
-        worker.result.connect(self.on_result_received)
+        worker.stopping.connect(self.on_worker_stopping)
+        worker.cancelled.connect(self.on_worker_cancelled)
+        worker.completed.connect(self.on_worker_completed)
         worker.error.connect(self.on_error_occurred)
         worker.finished.connect(worker.deleteLater)
         worker.finished.connect(self.remove_worker)
@@ -119,10 +121,20 @@ class MainWindowController(QObject):
         logger.debug(f"handle: {value}")
         self.window.progress_bar.setValue(value)
 
-    @Slot(str)
-    def on_result_received(self, text: str) -> None:
+    @Slot()
+    def on_worker_stopping(self) -> None:
         if not self._close_pending:
-            self.window.set_status(text, Status.COMPLETED if text == "Completed" else Status.DEFAULT)
+            self.window.set_status("Stopping worker...")
+
+    @Slot()
+    def on_worker_cancelled(self) -> None:
+        if not self._close_pending:
+            self.window.set_status("Cancelled")
+
+    @Slot()
+    def on_worker_completed(self) -> None:
+        if not self._close_pending:
+            self.window.set_status("Completed", Status.COMPLETED)
 
     @Slot(str)
     def on_error_occurred(self, text: str) -> None:
